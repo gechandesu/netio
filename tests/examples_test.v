@@ -1,8 +1,12 @@
 import os
+import os.cmdline
 import time
 
-fn run(entrypoint string) os.Result {
-	cmd := [
+fn build(entrypoint string) string {
+	name := os.file_name(entrypoint).all_before_last('.')
+	ext := $if windows { '.exe' } $else { '' }
+	out_path := os.join_path(os.temp_dir(), 'netio_example_${name}_${os.getpid()}${ext}')
+	mut cmd := [
 		'v',
 		'-Wfatal-errors',
 		'-d',
@@ -10,11 +14,57 @@ fn run(entrypoint string) os.Result {
 		'-n',
 		'-path',
 		'${@VMODROOT}/../|@vlib',
-		'run',
-		'${entrypoint}',
+	]
+	ci_vflags := cmdline.split(os.getenv('CI_RUN_VFLAGS')) or { [] }
+	cmd << ci_vflags
+	if '-cc' !in ci_vflags {
+		$if gcc {
+			cmd << ['-cc', 'gcc']
+		} $else $if clang {
+			cmd << ['-cc', 'clang']
+		} $else $if msvc {
+			cmd << ['-cc', 'msvc']
+		} $else $if windows {
+			cmd << ['-cc', 'gcc']
+		}
+	}
+	cmd << [
+		'-o',
+		out_path,
+		entrypoint,
 	]
 	dump(cmd)
-	return os.exec(cmd)
+	res := os.exec(cmd)
+	if res.exit_code != 0 {
+		dump(res)
+	}
+	assert res.exit_code == 0
+	return out_path
+}
+
+fn run(entrypoint string) os.Result {
+	bin := build(entrypoint)
+	defer {
+		os.rm(bin) or {}
+	}
+	return os.exec([bin])
+}
+
+fn run_pair(server_entrypoint string, client_entrypoint string) []os.Result {
+	server_bin := build(server_entrypoint)
+	defer {
+		os.rm(server_bin) or {}
+	}
+	client_bin := build(client_entrypoint)
+	defer {
+		os.rm(client_bin) or {}
+	}
+
+	mut threads := []thread os.Result{}
+	threads << spawn os.exec([server_bin])
+	time.sleep(time.millisecond * 500)
+	threads << spawn os.exec([client_bin])
+	return threads.wait()
 }
 
 fn test_example_host_fqdn() {
@@ -34,11 +84,7 @@ fn test_example_tcp_echo_server() {
 	|Sent to the server: 18 bytes, data: Hello from client!
 	|Received from server: 18 bytes, data: Hello from client!'.strip_margin()
 
-	mut threads := []thread os.Result{}
-	threads << spawn run('examples/tcp_echo_server.v')
-	time.sleep(time.second * 1)
-	threads << spawn run('examples/tcp_echo_client.v')
-	results := threads.wait()
+	results := run_pair('examples/tcp_echo_server.v', 'examples/tcp_echo_client.v')
 
 	// result.output contains the string with lots of trailing zeros, so we
 	// use limit() to shrink the output string to the expected length.
@@ -59,11 +105,7 @@ fn test_example_listen_on_anyaddr() {
 	|Sent to the server: 18 bytes, data: Hello from client!
 	|Received from server: 18 bytes, data: Hello from client!'.strip_margin()
 
-	mut threads := []thread os.Result{}
-	threads << spawn run('examples/listen_on_anyaddr.v')
-	time.sleep(time.second * 1)
-	threads << spawn run('examples/tcp_echo_client.v')
-	results := threads.wait()
+	results := run_pair('examples/listen_on_anyaddr.v', 'examples/tcp_echo_client.v')
 
 	for result in results {
 		dump(result)
@@ -129,11 +171,7 @@ $if !windows {
 	|Sent 6 bytes
 	|Sent 4 bytes'.strip_margin()
 
-		mut threads := []thread os.Result{}
-		threads << spawn run('examples/dgram_socket_server.v')
-		time.sleep(time.second * 1)
-		threads << spawn run('examples/dgram_socket_client.v')
-		results := threads.wait()
+		results := run_pair('examples/dgram_socket_server.v', 'examples/dgram_socket_client.v')
 
 		for result in results {
 			dump(result)

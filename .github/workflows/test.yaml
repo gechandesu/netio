@@ -28,6 +28,7 @@ jobs:
           v fmt -verify .
           v vet -v -W -I -F -r .
           export VFLAGS='${{ matrix.vflags }}'
+          export CI_RUN_VFLAGS='${{ matrix.vflags }}'
           v test .
 
   test-windows-gcc:

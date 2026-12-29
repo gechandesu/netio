@@ -24,6 +24,97 @@ fn test_socket_option() {
 	assert opt_val_bool == true
 }
 
+fn test_socket_option_timeval() {
+	socket := netio.Socket.new(netio.af_inet, netio.sock_stream, 0)!
+	$if windows {
+		socket.set_option(netio.sol_socket, netio.so_rcvtimeo, 1500)!
+		assert socket.get_option[int](netio.sol_socket, netio.so_rcvtimeo)! == 1500
+	} $else {
+		socket.set_option(netio.sol_socket, netio.so_rcvtimeo, netio.Timeval{
+			tv_sec:  3
+			tv_usec: 500000
+		})!
+		tv := socket.get_option[netio.Timeval](netio.sol_socket, netio.so_rcvtimeo)!
+		assert tv.tv_sec == 3
+		assert tv.tv_usec == 500000
+	}
+	socket.close()!
+}
+
+fn test_socket_option_duration() {
+	socket := netio.Socket.new(netio.af_inet, netio.sock_stream, 0)!
+	socket.set_option(netio.sol_socket, netio.so_rcvtimeo, 2500 * time.millisecond)!
+	socket.set_option(netio.sol_socket, netio.so_sndtimeo, 3 * time.second)!
+	assert socket.get_option[time.Duration](netio.sol_socket, netio.so_rcvtimeo)! == 2500 * time.millisecond
+	assert socket.get_option[time.Duration](netio.sol_socket, netio.so_sndtimeo)! == 3 * time.second
+	$if !windows {
+		tv := socket.get_option[netio.Timeval](netio.sol_socket, netio.so_rcvtimeo)!
+		assert tv.tv_sec == 2
+		assert tv.tv_usec == 500000
+	}
+	socket.set_option(netio.sol_socket, netio.so_rcvtimeo, time.Duration(0))!
+	assert socket.get_option[time.Duration](netio.sol_socket, netio.so_rcvtimeo)! == 0
+	socket.set_option(netio.sol_socket, netio.so_rcvtimeo, -time.second) or {
+		assert err.msg().contains('negative duration')
+		socket.close()!
+		return
+	}
+	assert false, 'expected error for negative duration'
+}
+
+fn test_socket_option_linger() {
+	socket := netio.Socket.new(netio.af_inet, netio.sock_stream, 0)!
+	socket.set_option(netio.sol_socket, netio.so_linger, netio.Linger{
+		l_onoff:  1
+		l_linger: 7
+	})!
+	l := socket.get_option[netio.Linger](netio.sol_socket, netio.so_linger)!
+	assert l.l_onoff != 0
+	assert l.l_linger == 7
+	socket.close()!
+}
+
+$if !windows {
+	fn test_socket_recv_timeout() {
+		mut server := netio.Socket.new(netio.af_inet, netio.sock_dgram, 0)!
+		server.bind(netio.SocketAddr.new_ipv4([u8(127), 0, 0, 1]!, 0))!
+		server.set_option(netio.sol_socket, netio.so_rcvtimeo, 100 * time.millisecond)!
+		mut buf := []u8{len: 8}
+		server.recv(mut buf, 0) or {
+			server.close()!
+			return
+		}
+		assert false, 'expected recv timeout'
+	}
+}
+
+fn test_socket_local_peer_addr() {
+	mut server := netio.Socket.new(netio.af_inet, netio.sock_stream, 0)!
+	server.set_option(netio.sol_socket, netio.so_reuseaddr, true)!
+	server.bind(netio.SocketAddr.new_ipv4([u8(127), 0, 0, 1]!, 0))!
+	server.listen(1)!
+	server_addr := server.local_addr()!
+	assert server_addr.port() != 0
+	assert server_addr.ipv4()? == [u8(127), 0, 0, 1]!
+	server.peer_addr() or { assert true }
+
+	client := netio.Socket.new(netio.af_inet, netio.sock_stream, 0)!
+	client.peer_addr() or { assert true }
+	client.connect(server_addr)!
+	assert client.peer_addr()!.str() == server_addr.str()
+	client_addr := client.local_addr()!
+	assert client_addr.port() != server_addr.port()
+
+	conn, remote := server.accept()!
+	assert remote.str() == client_addr.str()
+	assert conn.local_addr()!.str() == server_addr.str()
+	assert conn.peer_addr()!.str() == client_addr.str()
+
+	conn.close()!
+	client.close()!
+	server.close()!
+}
+
 fn tcp_server() {
 	mut server := netio.Socket.new(netio.af_inet, netio.sock_stream, 0) or { panic(err) }
 	server.set_option(netio.sol_socket, netio.so_reuseaddr, true) or { panic(err) }

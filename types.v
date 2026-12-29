@@ -27,3 +27,26 @@ pub type NameInfoFlag = int
 
 // Type for recv, recvfrom, recvmsg, send, sendto, sendmsg flags.
 pub type MsgFlag = int
+
+struct C.timeval {
+	tv_sec  i64
+	tv_usec i64
+}
+
+// Timeval is the C `struct timeval`, used by `so_rcvtimeo` and `so_sndtimeo` options.
+pub type Timeval = C.timeval
+
+// Linger is the C `struct linger`, used by the `so_linger` option.
+$if windows {
+	pub struct Linger {
+	pub mut:
+		l_onoff  u16
+		l_linger u16
+	}
+} $else {
+	pub struct Linger {
+	pub mut:
+		l_onoff  i32
+		l_linger i32
+	}
+}
