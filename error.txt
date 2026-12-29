@@ -1,0 +1,181 @@
+---- Testing... ----------------------------------------------------------------
+running tests in: D:\a\netio\netio\tests\protocol_test.v
+     OK    [1/3]    31.000 ms     1 assert | main.test_protocols()
+     OK    [2/3]     0.000 ms     1 assert | main.test_protocol_by_name()
+     OK    [3/3]     0.000 ms     1 assert | main.test_protocol_by_number()
+     Summary for running V tests in "protocol_test.v": 3 passed, 3 total. Elapsed time: 31.000 ms.
+checker summary: 0 V errors, 0 V warnings, 0 V notices
+running tests in: D:\a\netio\netio\tests\addr_info_test.v
+     OK    [1/4]     0.000 ms     5 asserts | main.test_addr_info_localhost()
+     OK    [2/4]     0.000 ms     1 assert | main.test_addr_info_passive()
+     OK    [3/4]     0.000 ms     2 asserts | main.test_name_info_ipv4()
+     OK    [4/4]     0.000 ms     2 asserts | main.test_name_info_ipv6()
+     Summary for running V tests in "addr_info_test.v": 4 passed, 4 total. Elapsed time: 0.000 ms.
+checker summary: 0 V errors, 0 V warnings, 0 V notices
+running tests in: D:\a\netio\netio\tests\network_interface_test.v
+[tests/network_interface_test.v:5] ifs: [netio.NetworkInterfaceId{
+    index: 1
+    name: 'loopback_0'
+}, netio.NetworkInterfaceId{
+    index: 2
+    name: 'ethernet_32770'
+}, netio.NetworkInterfaceId{
+    index: 3
+    name: 'tunnel_32514'
+}, netio.NetworkInterfaceId{
+    index: 4
+    name: 'tunnel_32513'
+}, netio.NetworkInterfaceId{
+    index: 5
+    name: 'ethernet_0'
+}, netio.NetworkInterfaceId{
+    index: 6
+    name: 'ethernet_32768'
+}, netio.NetworkInterfaceId{
+    index: 7
+    name: 'ethernet_32772'
+}, netio.NetworkInterfaceId{
+    index: 8
+    name: 'tunnel_32512'
+}, netio.NetworkInterfaceId{
+    index: 9
+    name: 'ethernet_32769'
+}, netio.NetworkInterfaceId{
+    index: 10
+    name: 'ethernet_32771'
+}, netio.NetworkInterfaceId{
+    index: 11
+    name: 'ethernet_1'
+}, netio.NetworkInterfaceId{
+    index: 12
+    name: 'ethernet_2'
+}, netio.NetworkInterfaceId{
+    index: 13
+    name: 'ethernet_3'
+}, netio.NetworkInterfaceId{
+    index: 14
+    name: 'ethernet_32773'
+}, netio.NetworkInterfaceId{
+    index: 15
+    name: 'ethernet_4'
+}, netio.NetworkInterfaceId{
+    index: 16
+    name: 'ethernet_5'
+}, netio.NetworkInterfaceId{
+    index: 17
+    name: 'ethernet_6'
+}, netio.NetworkInterfaceId{
+    index: 18
+    name: 'ethernet_32774'
+}]
+     OK    [1/6]     0.000 ms     1 assert | main.test_network_interfaces()
+[tests/network_interface_test.v:12] iface: netio.NetworkInterfaceId{
+    index: 1
+    name: 'loopback_0'
+}
+     OK    [2/6]     0.000 ms     1 assert | main.test_name_to_index()
+[tests/network_interface_test.v:19] iface: netio.NetworkInterfaceId{
+    index: 1
+    name: 'loopback_0'
+}
+     OK    [3/6]     0.000 ms     1 assert | main.test_index_to_name()
+[tests/network_interface_test.v:26] iface: netio.NetworkInterfaceId{
+    index: 1
+    name: 'loopback_0'
+}
+     OK    [4/6]     0.000 ms     2 asserts | main.test_find_network_interface()
+     OK    [5/6]     0.000 ms     2 asserts | main.test_network_interface_not_found_by_name()
+     OK    [6/6]     0.000 ms     2 asserts | main.test_network_interface_not_found_by_index()
+     Summary for running V tests in "network_interface_test.v": 6 passed, 6 total. Elapsed time: 0.000 ms.
+checker summary: 0 V errors, 0 V warnings, 0 V notices
+running tests in: D:\a\netio\netio\tests\socket_addr_test.v
+     OK    [1/12]     0.000 ms     1 assert | main.test_socket_addr_new_ipv4()
+     OK    [2/12]     0.000 ms     1 assert | main.test_socket_addr_new_ipv6()
+     OK    [3/12]     0.000 ms     1 assert | main.test_socket_addr_new_unix()
+     OK    [4/12]     0.000 ms     3 asserts | main.test_socket_addr_is_empty()
+     OK    [5/12]     0.000 ms     3 asserts | main.test_socket_addr_family_ptr_size()
+     OK    [6/12]     0.000 ms     2 asserts | main.test_socket_addr_from_ptr()
+     OK    [7/12]     0.000 ms     1 assert | main.test_socket_addr_write()
+     OK    [8/12]     0.000 ms     1 assert | main.test_socket_addr_new_unix_too_long()
+     OK    [9/12]     0.000 ms     6 asserts | main.test_socket_addr_getters_ipv4()
+     OK    [10/12]     0.000 ms     5 asserts | main.test_socket_addr_getters_ipv6()
+     OK    [11/12]     0.000 ms     4 asserts | main.test_socket_addr_getters_unix()
+     OK    [12/12]     0.000 ms     6 asserts | main.test_socket_addr_getters_other_family()
+     Summary for running V tests in "socket_addr_test.v": 12 passed, 12 total. Elapsed time: 0.000 ms.
+checker summary: 0 V errors, 0 V warnings, 0 V notices
+running tests in: D:\a\netio\netio\tests\unix_socket_test.v
+     OK    [1/1]     0.000 ms     0 asserts | main.test_unix_socket()
+     Summary for running V tests in "unix_socket_test.v": 1 passed, 1 total. Elapsed time: 0.000 ms.
+checker summary: 0 V errors, 0 V warnings, 0 V notices
+running tests in: D:\a\netio\netio\tests\socket_test.v
+     OK    [1/8]     0.000 ms     1 assert | main.test_socket_new()
+     OK    [2/8]     0.000 ms     1 assert | main.test_socket_type()
+     OK    [3/8]     0.000 ms     2 asserts | main.test_socket_option()
+     OK    [4/8]     0.000 ms     1 assert | main.test_socket_option_timeval()
+     OK    [5/8]     0.000 ms     4 asserts | main.test_socket_option_duration()
+     OK    [6/8]     0.000 ms     2 asserts | main.test_socket_option_linger()
+     OK    [7/8]     0.000 ms     9 asserts | main.test_socket_local_peer_addr()
+     OK    [8/8]  2406.000 ms     6 asserts | main.test_socket_tcp()
+     Summary for running V tests in "socket_test.v": 8 passed, 8 total. Elapsed time: 2406.000 ms.
+checker summary: 0 V errors, 0 V warnings, 0 V notices
+running tests in: D:\a\netio\netio\tests\examples_test.v
+[tests/examples_test.v:16] cmd: ['v', '-Wfatal-errors', '-d', 'netio_test', '-n', '-path', 'D:\a\netio\netio/../|@vlib', 'run', 'examples/host_fqdn.v']
+[tests/examples_test.v:22] r.output: warning: implicit tcc could not be used for this build (src.c:37: error: include file 'netioapi.h' not found), regenerating it with C:\mingw64\bin\gcc.exe
+runnervm8z2it
+
+     OK    [1/3]  6078.000 ms     1 assert | main.test_example_host_fqdn()
+[tests/examples_test.v:16] cmd: ['v', '-Wfatal-errors', '-d', 'netio_test', '-n', '-path', 'D:\a\netio\netio/../|@vlib', 'run', 'examples/tcp_echo_server.v']
+[tests/examples_test.v:16] cmd: ['v', '-Wfatal-errors', '-d', 'netio_test', '-n', '-path', 'D:\a\netio\netio/../|@vlib', 'run', 'examples/tcp_echo_client.v']
+[tests/examples_test.v:46] result: os.Result{
+    exit_code: 0
+    output: 'warning: implicit tcc could not be used for this build (src.c:37: error: include file 'netioapi.h' not found), regenerating it with C:\mingw64\bin\gcc.exe
+Listening on 127.0.0.1:1088...
+Accpeted connection. Remote address: 127.0.0.1, remote port: 1234
+Received from client: 18 bytes, data: Hello from client!
+Sent to the client: 18 bytes, data: Hello from client!
+'
+}
+D:\a\netio\netio\tests\examples_test.v:49: fn test_example_tcp_echo_server
+   > assert result.output.limit(expect_server.len) == expect_server
+     Left value (len: 208): `warning: implicit tcc could not be used for this build (src.c:37: error: include file 'netioapi.h' not found), regenerating it with C:\mingw64\bin\gcc.exe
+Listening on 127.0.0.1:1088...
+Accpeted connection. R`
+    Right value (len: 208): `Listening on 127.0.0.1:1088...
+Accpeted connection. Remote address: 127.0.0.1, remote port: 1234
+Received from client: 18 bytes, data: Hello from client!
+Sent to the client: 18 bytes, data: Hello from client!`
+
+     FAIL  [2/3]  5141.000 ms     2 asserts | main.test_example_tcp_echo_server()
+[tests/examples_test.v:16] cmd: ['v', '-Wfatal-errors', '-d', 'netio_test', '-n', '-path', 'D:\a\netio\netio/../|@vlib', 'run', 'examples/listen_on_anyaddr.v']
+[tests/examples_test.v:16] cmd: ['v', '-Wfatal-errors', '-d', 'netio_test', '-n', '-path', 'D:\a\netio\netio/../|@vlib', 'run', 'examples/tcp_echo_client.v']
+[tests/examples_test.v:69] result: os.Result{
+    exit_code: 0
+    output: 'warning: implicit tcc could not be used for this build (src.c:37: error: include file 'netioapi.h' not found), regenerating it with C:\mingw64\bin\gcc.exe
+Listening on [0000:0000:0000:0000:0000:0000:0000:0000]:1088...
+Accepted connection. Remote address: ::ffff:127.0.0.1, remote port: 53478
+Received from client: 18 bytes, data: Hello from client!
+'
+}
+[tests/examples_test.v:69] result: os.Result{
+    exit_code: 0
+    output: 'warning: implicit tcc could not be used for this build (src.c:37: error: include file 'netioapi.h' not found), regenerating it with C:\mingw64\bin\gcc.exe
+Connected to server 127.0.0.1:1088...
+Sent to the server: 18 bytes, data: Hello from client!
+Received from server: 18 bytes, data: Hello from client!
+'
+}
+D:\a\netio\netio\tests\examples_test.v:74: fn test_example_listen_on_anyaddr
+   > assert result.output.limit(expect_client.len) == expect_client
+     Left value (len: 149): `warning: implicit tcc could not be used for this build (src.c:37: error: include file 'netioapi.h' not found), regenerating it with C:\mingw64\bin\gc`
+    Right value (len: 149): `Connected to server 127.0.0.1:1088...
+Sent to the server: 18 bytes, data: Hello from client!
+Received from server: 18 bytes, data: Hello from client!`
+
+     FAIL  [3/3]  5047.000 ms     4 asserts | main.test_example_listen_on_anyaddr()
+     Summary for running V tests in "examples_test.v": 2 failed, 1 passed, 3 total. Elapsed time: 16266.000 ms.
+Cannot compile file D:\a\netio\netio\tests\examples_test.v
+--------------------------------------------------------------------------------
+To reproduce just failure 1 run:    D:\Temp\v\v.exe -cc gcc -stats D:\a\netio\netio\tests\examples_test.v
+Summary for all V _test.v files: 1 failed, 6 passed, 7 total. Elapsed time: 23993 ms, on 4 parallel jobs. Comptime: 0 ms. Runtime: 68562 ms.
+Error: Process completed with exit code 1.
+

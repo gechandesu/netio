@@ -1,4 +1,5 @@
 import os
+import os.cmdline
 import time
 
 fn run(entrypoint string) os.Result {
@@ -11,6 +12,7 @@ fn run(entrypoint string) os.Result {
 		'-path',
 		'${@VMODROOT}/../|@vlib',
 	]
+	cmd << cmdline.split(os.getenv('CI_RUN_VFLAGS')) or { [] }
 	$if gcc {
 		cmd << ['-cc', 'gcc']
 	} $else $if clang {
