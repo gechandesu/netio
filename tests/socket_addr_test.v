@@ -57,3 +57,44 @@ fn test_socket_addr_new_unix_too_long() {
 	}
 	assert false, 'expected error for too long unix socket path'
 }
+
+fn test_socket_addr_getters_ipv4() {
+	addr := netio.SocketAddr.new_ipv4([u8(192), 168, 1, 7]!, 8080)
+	assert addr.port() == 8080
+	assert addr.ipv4()? == [u8(192), 168, 1, 7]!
+	assert addr.ipv6() == none
+	assert addr.unix_path() == none
+	assert addr.flow_info() == 0
+	assert addr.scope_id() == 0
+}
+
+fn test_socket_addr_getters_ipv6() {
+	ip := [u8(0xfd), 0xf1, 0x72, 0xd1, 0x00, 0x33, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0x02, 0x47]!
+	addr := netio.SocketAddr.new_ipv6(ip, 25535, flow_info: 0x12345, scope_id: 3)
+	assert addr.port() == 25535
+	assert addr.ipv6()? == ip
+	assert addr.ipv4() == none
+	assert addr.flow_info() == 0x12345
+	assert addr.scope_id() == 3
+}
+
+fn test_socket_addr_getters_unix() {
+	path := $if windows { r'\\.\pipe\app.sock' } $else { '/run/app.sock' }
+	addr := netio.SocketAddr.new_unix(path)!
+	assert addr.unix_path()? == path
+	assert addr.port() == 0
+	assert addr.ipv4() == none
+	assert addr.ipv6() == none
+}
+
+fn test_socket_addr_getters_other_family() {
+	addr := unsafe { netio.SocketAddr.new(netio.af_unspec, 16) }
+	assert addr.port() == 0
+	assert addr.ipv4() == none
+	assert addr.ipv6() == none
+	assert addr.unix_path() == none
+	empty := netio.SocketAddr{}
+	assert empty.port() == 0
+	assert empty.ipv4() == none
+}

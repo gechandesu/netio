@@ -11,5 +11,10 @@ fn test_unix_socket() {
 	os.rm(addr) or {}
 	socket_addr := netio.SocketAddr.new_unix(addr)!
 	socket.bind(socket_addr)!
+	$if !windows {
+		local := socket.local_addr()!
+		assert local.family() == netio.af_unix
+		assert local.unix_path()? == addr
+	}
 	socket.close()!
 }

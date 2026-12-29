@@ -16,6 +16,16 @@ pub const max_unix_path_len = $if linux {
 	104
 }
 
+// Field offsets in sockaddr_in, sockaddr_in6 and sockaddr_un structs.
+const sa_port_offset = 2
+const sa_ipv4_offset = 4
+const sa_ipv4_min_len = 8
+const sa_flow_info_offset = 4
+const sa_ipv6_offset = 8
+const sa_scope_id_offset = 24
+const sa_ipv6_min_len = 28
+const sa_unix_path_offset = 2
+
 pub struct SocketAddr {
 mut:
 	data &u8 = unsafe { nil }
@@ -242,6 +252,96 @@ pub fn (a SocketAddr) size() u32 {
 	return u32(a.len)
 }
 
+// port returns the port number for AF_INET and AF_INET6 addresses, or 0 for other
+// address families and for truncated addresses.
+pub fn (a SocketAddr) port() u16 {
+	match a.family() {
+		af_inet, af_inet6 {
+			if a.len < sa_ipv4_min_len {
+				return 0
+			}
+			return unsafe { binary.big_endian_u16([a.data[sa_port_offset], a.data[sa_port_offset + 1]]) }
+		}
+		else {
+			return 0
+		}
+	}
+}
+
+// ipv4 returns the IPv4 address in network (big-endian) byte order for AF_INET addresses.
+// It returns none for other address families.
+pub fn (a SocketAddr) ipv4() ?[4]u8 {
+	if a.family() != af_inet || a.len < sa_ipv4_min_len {
+		return none
+	}
+	mut addr := [4]u8{}
+	unsafe {
+		vmemcpy(&addr[0], a.data + sa_ipv4_offset, 4)
+	}
+	return addr
+}
+
+// ipv6 returns the IPv6 address in network (big-endian) byte order for AF_INET6 addresses.
+// It returns none for other address families.
+pub fn (a SocketAddr) ipv6() ?[16]u8 {
+	if a.family() != af_inet6 || a.len < sa_ipv6_offset + 16 {
+		return none
+	}
+	mut addr := [16]u8{}
+	unsafe {
+		vmemcpy(&addr[0], a.data + sa_ipv6_offset, 16)
+	}
+	return addr
+}
+
+// flow_info returns the IPv6 flow information for AF_INET6 addresses, or 0 for other
+// address families.
+pub fn (a SocketAddr) flow_info() u32 {
+	if a.family() != af_inet6 || a.len < sa_flow_info_offset + 4 {
+		return 0
+	}
+	return unsafe { a.read_u32(sa_flow_info_offset) }
+}
+
+// scope_id returns the IPv6 scope id for AF_INET6 addresses, or 0 for other
+// address families.
+pub fn (a SocketAddr) scope_id() u32 {
+	if a.family() != af_inet6 || a.len < sa_ipv6_min_len {
+		return 0
+	}
+	return unsafe { a.read_u32(sa_scope_id_offset) }
+}
+
+// unix_path returns the socket file path for AF_UNIX addresses.
+// It returns none for other address families. The path is limited by the actual
+// address size and cut at the first zero byte, so unnamed sockets return an empty string.
+pub fn (a SocketAddr) unix_path() ?string {
+	if a.family() != af_unix {
+		return none
+	}
+	mut max := a.len - sa_unix_path_offset
+	if max > max_unix_path_len {
+		max = max_unix_path_len
+	}
+	mut n := 0
+	for n < max && unsafe { a.data[sa_unix_path_offset + n] } != 0 {
+		n++
+	}
+	if n == 0 {
+		return ''
+	}
+	return unsafe { tos_clone(a.data + sa_unix_path_offset).substr(0, n) }
+}
+
+// read_u32 reads a network byte order u32 at the offset.
+@[unsafe]
+fn (a SocketAddr) read_u32(offset int) u32 {
+	return unsafe {
+		binary.big_endian_u32([a.data[offset], a.data[offset + 1], a.data[offset + 2],
+			a.data[offset + 3]])
+	}
+}
+
 // str returns the string representation of socket address.
 // Only AF_UNIX, AF_INET, and AF_INET6 are supported. str will return a string
 // consisting of the address and port number separated by a colon, or the absolute
@@ -253,45 +353,23 @@ pub fn (a SocketAddr) size() u32 {
 pub fn (a SocketAddr) str() string {
 	match a.family() {
 		af_inet {
-			mut addr := [4]u8{}
-			mut port := [2]u8{}
-			unsafe {
-				vmemcpy(port, &u8(a.ptr()) + 2, 2)
-				vmemcpy(addr, &u8(a.ptr()) + 4, 4)
-			}
-			port_int := binary.big_endian_u16_fixed(port)
-			// vfmt off
-			return addr[0].str() + '.'
-				+ addr[1].str() + '.'
-				+ addr[2].str() + '.'
-				+ addr[3].str() + ':' + port_int.str()
-			// vfmt on
+			addr := a.ipv4() or { return 'SocketAddr(0x${a.data:08x})' }
+			return addr[0].str() + '.' + addr[1].str() + '.' + addr[2].str() + '.' +
+				addr[3].str() + ':' + a.port().str()
 		}
 		af_inet6 {
-			mut addr := [16]u8{}
-			mut port := [2]u8{}
+			addr := a.ipv6() or { return 'SocketAddr(0x${a.data:08x})' }
 			mut res := ''
-			unsafe {
-				vmemcpy(port, &u8(a.ptr()) + 2, 2)
-				vmemcpy(addr, &u8(a.ptr()) + 8, 16)
-			}
 			for i := 0; i < 16; i += 2 {
 				res += addr[i..i + 2].hex()
 				if i < 14 {
 					res += ':'
 				}
 			}
-			port_int := binary.big_endian_u16_fixed(port)
-			return '[' + res + ']:' + port_int.str()
+			return '[' + res + ']:' + a.port().str()
 		}
 		af_unix {
-			mut path := [max_unix_path_len]u8{}
-			mut res := ''
-			unsafe {
-				vmemcpy(path, &u8(a.ptr()) + 2, max_unix_path_len)
-				res = tos_clone(&u8(path[..].data))
-			}
-			return res
+			return a.unix_path() or { '' }
 		}
 		else {
 			return 'SocketAddr(0x${a.data:08x})'

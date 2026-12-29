@@ -1,5 +1,7 @@
 module netio
 
+import time
+
 $if windows {
 	#flag -lws2_32
 	#include <winsock2.h>
@@ -23,6 +25,7 @@ $if windows {
 	}
 } $else {
 	#include <sys/socket.h>
+	#include <sys/time.h>
 	#include <netinet/in.h>
 }
 
@@ -34,6 +37,8 @@ fn C.accept(i32, voidptr, voidptr) i32
 fn C.shutdown(i32, i32) i32
 fn C.setsockopt(i32, i32, i32, voidptr, u32) i32
 fn C.getsockopt(i32, i32, i32, voidptr, &u32) i32
+fn C.getsockname(i32, voidptr, &u32) i32
+fn C.getpeername(i32, voidptr, &u32) i32
 fn C.recv(i32, voidptr, uint, i32) i32
 fn C.recvfrom(i32, voidptr, uint, i32, voidptr, &u32) i32
 fn C.send(i32, voidptr, uint, i32) i32
@@ -170,25 +175,73 @@ pub fn (s Socket) accept_no_addr() !Socket {
 	return Socket{fd}
 }
 
-fn (s Socket) set_option_raw(level SocketLevel, option SocketOption, value voidptr) ! {
-	if C.setsockopt(s.fd, i32(level), i32(option), value, sizeof(value)) == -1 {
+fn (s Socket) set_option_raw(level SocketLevel, option SocketOption, value voidptr, size u32) ! {
+	if C.setsockopt(s.fd, i32(level), i32(option), value, size) == -1 {
 		return last_error()
 	}
 }
 
-// set_option sets the socket option. See [socket(7)](https://man7.org/linux/man-pages/man7/socket.7.html)
+// set_option sets the socket option. The value is passed to setsockopt(3p) with the
+// size of its type `T`. Boolean values are passed as 32-bit `int` (1 or 0), as required by
+// the socket API.
+//
+// Use `Timeval` or `time.Duration` for `so_rcvtimeo` and `so_sndtimeo`, and `Linger`
+// for `so_linger`. `time.Duration` is converted to `Timeval` (or to a 32-bit integer
+// with the timeout in milliseconds on Windows, as the platform expects). The duration
+// must not be negative. A zero duration disables the timeout.
+//
+// See [socket(7)](https://man7.org/linux/man-pages/man7/socket.7.html)
 // and [setsockopt(3p)](https://man7.org/linux/man-pages/man3/setsockopt.3p.html) for details.
+//
+// Example:
+// ```v
+// import netio
+// import time
+// mut socket := netio.Socket.new(netio.af_inet, netio.sock_stream, 0)!
+// socket.set_option(netio.sol_socket, netio.so_rcvtimeo, 5 * time.second)!
+// ```
+// Note: Be careful with types, wrong one can crash your program.
 pub fn (s Socket) set_option[T](level SocketLevel, option SocketOption, value T) ! {
-	s.set_option_raw(level, option, &value)!
+	$if T is time.Duration {
+		if value < 0 {
+			return error('${@METHOD}: negative duration')
+		}
+		$if windows {
+			mut ms := i64(value / time.millisecond)
+			if ms == 0 && value > 0 {
+				ms = 1 // do not turn a short non-zero timeout into "no timeout"
+			}
+			if ms > max_i32 {
+				return error('${@METHOD}: duration is too long')
+			}
+			v := i32(ms)
+			s.set_option_raw(level, option, &v, u32(sizeof(i32)))!
+		} $else {
+			tv := Timeval{
+				tv_sec:  i64(value / time.second)
+				tv_usec: i64((value % time.second) / time.microsecond)
+			}
+			s.set_option_raw(level, option, &tv, u32(sizeof(Timeval)))!
+		}
+	} $else $if T is bool {
+		v := i32(value)
+		s.set_option_raw(level, option, &v, u32(sizeof(i32)))!
+	} $else {
+		s.set_option_raw(level, option, &value, u32(sizeof(T)))!
+	}
 }
 
-fn (s Socket) get_option_raw(level SocketLevel, option SocketOption, value voidptr, mut size &u32) ! {
+fn (s Socket) get_option_raw(level SocketLevel, option SocketOption, value voidptr, size &u32) ! {
 	if C.getsockopt(s.fd, i32(level), i32(option), value, size) == -1 {
 		return last_error()
 	}
 }
 
-// get_option gets the socket option. See [socket(7)](https://man7.org/linux/man-pages/man7/socket.7.html)
+// get_option gets the socket option. The buffer of `sizeof(T)` bytes is passed to
+// getsockopt(3p). Boolean options are read as 32-bit `int` and converted to `bool`.
+// Use `time.Duration` as `T` to read `so_rcvtimeo` and `so_sndtimeo` as a duration
+// (the `Timeval`, or milliseconds on Windows, is converted automatically).
+// See [socket(7)](https://man7.org/linux/man-pages/man7/socket.7.html)
 // and [getsockopt(3p)](https://man7.org/linux/man-pages/man3/getsockopt.3p.html) for details.
 // Example:
 // ```v
@@ -197,15 +250,54 @@ fn (s Socket) get_option_raw(level SocketLevel, option SocketOption, value voidp
 // socket.set_option(netio.sol_socket, netio.so_reuseaddr, 1)!
 // assert socket.get_option[int](netio.sol_socket, netio.so_reuseaddr)! == 1
 // ```
+// Note: Be careful with types, wrong one can crash your program.
 pub fn (s Socket) get_option[T](level SocketLevel, option SocketOption) !T {
-	mut result := voidptr(T{})
-	mut size := u32(sizeof(result))
-	s.get_option_raw(level, option, &result, mut &size)!
-	$if T is bool {
-		return result != 0
+	$if T is time.Duration {
+		$if windows {
+			mut v := i32(0)
+			mut size := u32(sizeof(i32))
+			s.get_option_raw(level, option, &v, &size)!
+			return time.Duration(i64(v) * time.millisecond)
+		} $else {
+			mut tv := Timeval{}
+			mut size := u32(sizeof(Timeval))
+			s.get_option_raw(level, option, &tv, &size)!
+			return time.Duration(tv.tv_sec * time.second + tv.tv_usec * time.microsecond)
+		}
+	} $else $if T is bool {
+		mut v := i32(0)
+		mut size := u32(sizeof(i32))
+		s.get_option_raw(level, option, &v, &size)!
+		return v != 0
 	} $else {
-		return T(result)
+		mut result := T{}
+		mut size := u32(sizeof(T))
+		s.get_option_raw(level, option, &result, &size)!
+		return result
 	}
+}
+
+// local_addr returns the local address the socket is bound to.
+// See [getsockname(3p)](https://man7.org/linux/man-pages/man3/getsockname.3p.html) for details.
+pub fn (s Socket) local_addr() !SocketAddr {
+	mut storage := voidptr(&SocketAddrStorage{})
+	mut len := u32(sizeof(SocketAddrStorage))
+	if C.getsockname(s.fd, storage, &len) == -1 {
+		return last_error()
+	}
+	return unsafe { SocketAddr.from_ptr(storage, int(len))! }
+}
+
+// peer_addr returns the address of the peer connected to the socket.
+// It returns an error if the socket is not connected.
+// See [getpeername(3p)](https://man7.org/linux/man-pages/man3/getpeername.3p.html) for details.
+pub fn (s Socket) peer_addr() !SocketAddr {
+	mut storage := voidptr(&SocketAddrStorage{})
+	mut len := u32(sizeof(SocketAddrStorage))
+	if C.getpeername(s.fd, storage, &len) == -1 {
+		return last_error()
+	}
+	return unsafe { SocketAddr.from_ptr(storage, int(len))! }
 }
 
 // recv receives a message from a connected socket.
