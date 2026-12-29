@@ -2,7 +2,7 @@ import os
 import time
 
 fn run(entrypoint string) os.Result {
-	cmd := [
+	mut cmd := [
 		'v',
 		'-Wfatal-errors',
 		'-d',
@@ -10,6 +10,17 @@ fn run(entrypoint string) os.Result {
 		'-n',
 		'-path',
 		'${@VMODROOT}/../|@vlib',
+	]
+	$if gcc {
+		cmd << ['-cc', 'gcc']
+	} $else $if clang {
+		cmd << ['-cc', 'clang']
+	} $else $if msvc {
+		cmd << ['-cc', 'msvc']
+	} $else $if windows {
+		cmd << ['-cc', 'gcc']
+	}
+	cmd << [
 		'run',
 		'${entrypoint}',
 	]
